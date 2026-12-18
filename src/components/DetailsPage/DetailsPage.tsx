@@ -41,6 +41,7 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
   const [emailInUse, setEmailInUse] = useState(false)
   const [duplicateEmail, setDuplicateEmail] = useState('')
   const [accountCreatedThisVisit, setAccountCreatedThisVisit] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [message, setMessage] = useState('')
   const [checkoutError, setCheckoutError] = useState('')
   const [codeMessage, setCodeMessage] = useState('')
@@ -213,6 +214,7 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy || loading || (!session && retrySeconds > 0) || (selection && (holdSeconds <= 0 || !holdValid || holdChecking)) || (!session && accountMode === 'signup' && awaitingConfirmation)) return
+    if (!session && accountMode === 'signup' && !acceptedTerms) { setMessage('Please agree to the Terms and Conditions before creating your account.'); return }
     const email = (session?.user.email ?? details.email).trim().toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(email)) { setMessage('Enter a valid email address, such as name@university.edu.au.'); return }
     if (!session && accountMode === 'signup' && emailInUse && email === duplicateEmail) {
@@ -391,7 +393,8 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
         <button type="button" className="details-email-resend" onClick={changePendingEmail} disabled={busy}>Change email address</button>
       </section>}
       {!session && <div className="details-existing-account"><span>Already have an account?</span><a href="/login">Sign in</a></div>}
-      <div className="details-actions"><button type="button" className="details-back" onClick={backToBooking} disabled={busy}><ArrowLeft size={18} /> {selection ? 'Back to times' : 'Back to questionnaire'}</button><button type="submit" disabled={busy || loading || !supabase || passwordMismatch || (!session && retrySeconds > 0) || (selection && (holdSeconds <= 0 || !holdValid || holdChecking)) || duplicateEmailEntered || (!session && accountMode === 'signup' && awaitingConfirmation)}>{busy ? <><LoaderCircle className="details-button-spinner" size={18} aria-hidden="true" /> {selection?.useCredit ? 'Confirming with your credit…' : selection ? 'Opening secure payment…' : 'Saving your account…'}</> : <>{session ? selection ? selection.useCredit ? 'Confirm with session credit' : 'Proceed to payment' : 'Choose your listener and time' : awaitingConfirmation && accountMode === 'signup' ? 'Verify your email above' : accountMode === 'signup' ? 'Create account and continue' : 'Sign in and continue'} <ArrowRight size={18} /></>}</button></div>
+      {!session && accountMode === 'signup' && <label className="details-terms-consent"><input type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.target.checked)} required /><span>I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer">Terms and Conditions</a>.</span></label>}
+      <div className="details-actions"><button type="button" className="details-back" onClick={backToBooking} disabled={busy}><ArrowLeft size={18} /> {selection ? 'Back to times' : 'Back to questionnaire'}</button><button type="submit" disabled={busy || loading || !supabase || passwordMismatch || (!session && retrySeconds > 0) || (selection && (holdSeconds <= 0 || !holdValid || holdChecking)) || duplicateEmailEntered || (!session && accountMode === 'signup' && (awaitingConfirmation || !acceptedTerms))}>{busy ? <><LoaderCircle className="details-button-spinner" size={18} aria-hidden="true" /> {selection?.useCredit ? 'Confirming with your credit…' : selection ? 'Opening secure payment…' : 'Saving your account…'}</> : <>{session ? selection ? selection.useCredit ? 'Confirm with session credit' : 'Proceed to payment' : 'Choose your listener and time' : awaitingConfirmation && accountMode === 'signup' ? 'Verify your email above' : accountMode === 'signup' ? 'Create account and continue' : 'Sign in and continue'} <ArrowRight size={18} /></>}</button></div>
       {visibleMessage && <p id={duplicateEmailEntered ? 'details-email-error' : undefined} role={duplicateEmailEntered ? 'alert' : 'status'} className={'details-message details-action-message' + (duplicateEmailEntered ? ' details-message-error' : '')}>{visibleMessage}</p>}
       {checkoutError && <p role="alert" className="details-message details-message-error details-action-message">{checkoutError} Please try again. If the problem continues, <a href="/contact">contact support</a>.</p>}
     </form>

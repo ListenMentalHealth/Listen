@@ -82,6 +82,11 @@
 .details-existing-account { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 14px; color: var(--color-muted); font-size: .9rem; }
 .details-existing-account a { color: var(--color-primary); font-weight: 700; text-decoration: none; }
 .details-existing-account a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.details-terms-consent { display: flex; align-items: flex-start; gap: 10px; width: fit-content; margin-top: 16px; color: var(--color-muted); font-size: .86rem; line-height: 1.5; cursor: pointer; }
+.details-terms-consent input { flex: 0 0 auto; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--color-primary); cursor: pointer; }
+.details-terms-consent a { color: var(--color-primary); font-weight: 700; text-underline-offset: 3px; }
+.details-terms-consent a:hover { text-decoration-thickness: 2px; }
+.details-terms-consent:focus-within input { outline: 3px solid rgb(36 73 133 / .18); outline-offset: 2px; }
 .details-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .details-actions { display: flex; justify-content: space-between; gap: 14px; margin-top: 30px; }
 .details-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--color-primary); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }

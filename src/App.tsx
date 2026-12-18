@@ -9,7 +9,7 @@ import HowItWorksSummary from './components/SupportSections/HowItWorksSummary'
 import './App.css'
 import Footer from './components/Footer/Footer'
 import MatchPage from './components/MatchPage/MatchPage'
-import { AboutPage } from './components/InfoPages/InfoPages'
+import { AboutPage, TermsAndConditionsPage } from './components/InfoPages/InfoPages'
 import LandingSections from './components/LandingSections/LandingSections'
 import ConfirmationPage from './components/ConfirmationPage/ConfirmationPage'
 import LoginPage from './components/LoginPage/LoginPage'
@@ -95,6 +95,7 @@ function App() {
   const isHowItWorksPage = path === '/how-it-works'
   const isMatchPage = path === '/get-matched'
   const isAboutPage = path === '/about'
+  const isTermsPage = path === '/terms-and-conditions'
   const isConfirmationPage = path === '/booking-confirmation'
   const isLoginPage = path === '/login'
   const isDashboard = path === '/admin' || path === '/listener'
@@ -120,6 +121,8 @@ function App() {
         <MatchPage />
       ) : isAboutPage ? (
         <AboutPage />
+      ) : isTermsPage ? (
+        <TermsAndConditionsPage />
       ) : (
         <HomeMotion>
           <Hero />

@@ -11,3 +11,12 @@
 .strategy-grid h2 { margin: 18px 0 12px; color: var(--color-ink); }
 .strategy-grid p { margin: 0; line-height: 1.65; }
 @media (max-width: 760px) { .strategy-grid { grid-template-columns: 1fr; } }
+.legal-page { padding-bottom: 80px; background: #f8fbfe; }
+.legal-page > header { padding-block: 72px; }
+.legal-content { display: grid; gap: 30px; width: min(820px, calc(100% - 40px)); margin: 48px auto 0; padding: 38px 42px; border: 1px solid #d4e1eb; border-radius: 18px; background: #fff; box-shadow: 0 14px 36px rgb(0 28 85 / .06); }
+.legal-content section { display: grid; gap: 8px; }
+.legal-content h2 { margin: 0; color: var(--color-primary); font-size: 1.18rem; }
+.legal-content p { margin: 0; color: var(--color-muted); line-height: 1.7; }
+.legal-content a { color: var(--color-primary); font-weight: 700; text-underline-offset: 3px; }
+.legal-updated { padding-bottom: 20px; border-bottom: 1px solid #dce7f0; font-size: .82rem; font-weight: 700; }
+@media (max-width: 620px) { .legal-page > header { padding: 54px 20px; } .legal-content { margin-top: 24px; padding: 26px 22px; } }
