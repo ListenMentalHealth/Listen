@@ -477,6 +477,9 @@
 .admin-terms-history article div { display: grid; gap: 3px; }
 .admin-terms-history article span, .admin-terms-history article small { color: var(--color-muted); font-size: .72rem; }
 .admin-terms-history article p { margin: 0; color: var(--color-muted); font-size: .82rem; }
+.admin-terms-download { display: inline-flex; justify-self: end; gap: 7px; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid #b9cde2; border-radius: 7px; background: #fff; color: var(--color-primary); font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
+.admin-terms-download svg { width: 16px; }
+.admin-terms-download:hover { border-color: var(--color-primary); background: #eef6fc; }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-booking-filter-menu > summary { transition: none; }
@@ -526,6 +529,7 @@
 @media (max-width: 560px) {
   .admin-terms-editor, .admin-terms-preview, .admin-terms-history { padding: 18px; }
   .admin-terms-history article { grid-template-columns: 1fr; gap: 7px; }
+  .admin-terms-download { justify-self: start; }
   .admin-page { width: min(100% - 24px, 1380px); margin-top: 0; }
   .admin-hero { align-items: start; flex-direction: column; padding: 25px; }
   .admin-dashboard-sidebar nav { padding: 6px; }

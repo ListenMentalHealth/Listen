@@ -1,4 +1,4 @@
-import { FileText, Upload } from 'lucide-react'
+import { Download, FileText, Upload } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { TermsVersion } from '../../lib/supabase'
 import TermsDocument from '../TermsDocument/TermsDocument'
@@ -29,6 +29,17 @@ export default function AdminTermsSection({ versions, busy, loadError, onPublish
       setContent(''); setChangeSummary(''); setSourceFilename('')
     }
   }
+  const downloadVersion = (version: TermsVersion) => {
+    const blob = new Blob([version.content], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = version.source_filename || `terms-and-conditions-v${version.version}.txt`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
   return <section className="admin-section admin-terms-section">
     <header className="admin-section-heading"><div><span>Legal content</span><h2>Terms and Conditions</h2><p>Upload, review and publish the Terms shown during signup.</p></div></header>
     {loadError && <p className="admin-inline-error" role="alert">{loadError}</p>}
@@ -44,6 +55,6 @@ export default function AdminTermsSection({ versions, busy, loadError, onPublish
       </form>
       <aside className="admin-terms-preview"><span>Preview</span><h3>{title || 'Terms and Conditions'}</h3>{content ? <TermsDocument content={content} /> : <p>Upload or enter the new Terms to preview them here.</p>}</aside>
     </div>
-    <div className="admin-terms-history"><h3>Published versions</h3>{versions.map(version => <article key={version.id}><div><strong>Version {version.version}</strong><span>{new Date(version.published_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</span></div><p>{version.change_summary}</p><small>{version.source_filename || 'Entered in admin'}</small></article>)}</div>
+    <div className="admin-terms-history"><h3>Published versions</h3>{versions.map(version => <article key={version.id}><div><strong>Version {version.version}</strong><span>{new Date(version.published_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</span></div><p>{version.change_summary}</p><button type="button" className="admin-terms-download" onClick={() => downloadVersion(version)} aria-label={`Download Terms version ${version.version}`}><Download aria-hidden="true" />Download</button></article>)}</div>
   </section>
 }

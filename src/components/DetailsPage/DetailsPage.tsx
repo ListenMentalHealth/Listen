@@ -10,7 +10,7 @@ export type CustomerDetails = {
   firstName: string; lastName: string; preferredName: string; dateOfBirth: string
   mobile: string; email: string; gender: 'male' | 'female' | 'other' | ''
 }
-type Props = { initialDetails: CustomerDetails; selection?: BookingSelection; answers: IntakeAnswers; onBack: () => void; onDetailsChange: (details: CustomerDetails) => void; onAccountReady?: () => void; resumeDraftToken?: string }
+type Props = { initialDetails: CustomerDetails; selection?: BookingSelection; answers: IntakeAnswers; onBack: () => void; onDetailsChange: (details: CustomerDetails) => void; onAccountReady?: () => void }
 // Reserved for an optional second factor. Email remains the account identity.
 const phoneVerificationEnabled = import.meta.env.VITE_ENABLE_PHONE_VERIFICATION === 'true'
 // Verification is required by default. Set the flag to false only for a
@@ -25,7 +25,7 @@ const adultCutoff = () => {
   return date
 }
 
-function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChange, onAccountReady, resumeDraftToken = '' }: Props) {
+function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChange, onAccountReady }: Props) {
   const [details, setDetails] = useState(initialDetails)
   const { session, loading } = useSession()
   const [code, setCode] = useState('')
@@ -36,8 +36,8 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
   const [emailOtp, setEmailOtp] = useState('')
   const [displayQuote, setDisplayQuote] = useState(selection?.quote ?? null)
   const [accountMode, setAccountMode] = useState<'signup' | 'signin'>('signup')
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState(!!resumeDraftToken)
-  const [signupDraftToken, setSignupDraftToken] = useState(resumeDraftToken)
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
+  const [signupDraftToken, setSignupDraftToken] = useState('')
   const [emailInUse, setEmailInUse] = useState(false)
   const [duplicateEmail, setDuplicateEmail] = useState('')
   const [accountCreatedThisVisit, setAccountCreatedThisVisit] = useState(false)
@@ -73,11 +73,6 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
   const passwordMismatch = canEditNewPassword && !!confirmPassword && password !== confirmPassword
   const holdTime = `${String(Math.floor(holdSeconds / 60)).padStart(2, '0')}:${String(holdSeconds % 60).padStart(2, '0')}`
   const visibleMessage = session && /email already exists|confirm your email|check your email/i.test(message) ? '' : message
-
-  const newSignupDraftToken = () => {
-    const bytes = crypto.getRandomValues(new Uint8Array(32))
-    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
-  }
 
   useEffect(() => {
     if (!selection) return
@@ -187,6 +182,12 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
       const { data, error } = await getSupabase().auth.verifyOtp({ email, token: emailOtp, type: 'email' })
       if (error) throw error
       if (!data.session || !data.user?.email_confirmed_at) throw new Error('We could not verify that code. Please request a new code and try again.')
+      // This tab already has the answers. Retire the recovery link after verification.
+      if (signupDraftToken) {
+        const { error: retireError } = await getSupabase().rpc('consume_signup_draft', { p_token: signupDraftToken })
+        if (retireError) throw new Error('Email verified. Your recovery link may remain active until it expires.')
+        setSignupDraftToken('')
+      }
       setAwaitingConfirmation(false); setEmailOtp(''); setAccountCreatedThisVisit(true)
       setMessage('')
     } catch (error) { setMessage(errorMessage(error)) }
@@ -198,14 +199,6 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
     try {
       const email = details.email.trim().toLowerCase()
       const client = getSupabase()
-      if (signupDraftToken) {
-        const { error: draftError } = await client.rpc('create_signup_draft', {
-          p_token: signupDraftToken,
-          p_email: email,
-          p_payload: { version: 1, answers, customerDetails: { ...details, email } },
-        })
-        if (draftError) throw new Error('We could not securely refresh your signup progress. Please try again.')
-      }
       const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin + '/get-matched' } })
       if (error) throw error
       setRetryUntil(Date.now() + 60_000)
@@ -214,7 +207,6 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
     finally { setBusy(false) }
   }
   const changePendingEmail = () => {
-    if (signupDraftToken) void getSupabase().rpc('delete_signup_draft', { p_token: signupDraftToken })
     setAwaitingConfirmation(false)
     setSignupDraftToken('')
     setEmailOtp('')
@@ -254,13 +246,11 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
           return
         }
         if (accountMode === 'signup') {
-          const draftToken = signupDraftToken || newSignupDraftToken()
-          const { error: draftError } = await client.rpc('create_signup_draft', {
-            p_token: draftToken,
+          const { data: draftToken, error: draftError } = await client.rpc('begin_signup_draft', {
             p_email: email,
             p_payload: { version: 1, answers, customerDetails: { ...details, email } },
           })
-          if (draftError) throw new Error('We could not securely save your signup progress. Please try again.')
+          if (draftError || !draftToken) throw new Error('We could not securely save your signup progress. Please try again.')
           setSignupDraftToken(draftToken)
           const { data, error } = await client.auth.signUp({
             email, password,
@@ -334,10 +324,6 @@ function DetailsPage({ initialDetails, selection, answers, onBack, onDetailsChan
         mobile: savedDetails.mobile.trim(), contact_email: email, gender: savedDetails.gender || null,
       })
       if (profileError) throw profileError
-      if (signupDraftToken) {
-        await client.rpc('delete_signup_draft', { p_token: signupDraftToken })
-        setSignupDraftToken('')
-      }
       if (!selection) {
         onAccountReady?.()
         return

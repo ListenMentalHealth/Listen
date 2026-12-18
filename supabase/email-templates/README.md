@@ -9,7 +9,7 @@ In Supabase, open **Authentication → Emails → Templates → Confirm signup**
 
 The template uses the verified first-party logo at `https://listenmentalhealth.com/LMH_sideways.png`, with `Listen Mental Health` as fallback text when an email client blocks remote images. The `{{ .Token }}` variable must remain unchanged because the booking page verifies that code with Supabase. The continue button uses the opaque signup-draft token stored in `{{ .Data.signup_draft_token }}` and the per-request `{{ .RedirectTo }}` URL, so it works for both the approved live URL and approved local-development redirects.
 
-Apply backend migration `202610010001_signup_drafts.sql` before publishing this template. Saved drafts expire after 15 minutes and never contain a password, verification code, payment information or booking hold.
+Enable Confirm email. Apply migrations through `20261218130028_verified_signup_drafts.sql` together with the matching frontend release, then publish this template. The migration retires the old anonymous recovery functions. Outstanding legacy links become unusable. Resending a code does not extend draft lifetime. A verified owner can restore once. Saved drafts expire after 15 minutes and never contain a password, verification code, payment information or booking hold.
 
 After saving, create a new test account rather than resending an old preview. Confirm that Brevo records a **Delivered** event and inspect the received message in Gmail and Outlook.
 
