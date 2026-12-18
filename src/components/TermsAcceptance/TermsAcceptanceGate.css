@@ -1,0 +1,28 @@
+.terms-gate-backdrop { position: fixed; z-index: 3000; inset: 0; display: grid; padding: 24px; place-items: center; background: rgb(11 35 68 / 58%); backdrop-filter: blur(5px); }
+.terms-gate { display: grid; width: min(720px, 100%); max-height: min(820px, calc(100vh - 48px)); overflow: hidden; border: 1px solid #c6d9ec; border-radius: 8px; background: #fff; box-shadow: 0 28px 80px rgb(10 34 67 / 30%); }
+.terms-gate > header { display: flex; gap: 16px; padding: 24px 26px 20px; border-bottom: 1px solid #dce6f1; background: #f5f9fd; }
+.terms-gate-icon { display: grid; flex: 0 0 46px; width: 46px; height: 46px; place-items: center; border-radius: 50%; background: #dcecf8; color: var(--color-primary); }
+.terms-gate-icon svg { width: 23px; }
+.terms-gate header span { color: var(--color-primary); font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.terms-gate h2 { margin: 5px 0 6px; font-size: 1.55rem; }
+.terms-gate header p { margin: 0; color: var(--color-muted); line-height: 1.5; }
+.terms-gate-summary { margin: 20px 26px 0; padding: 15px 17px; border-left: 3px solid #73add7; background: #eef6fc; }
+.terms-gate-summary strong { font-size: .82rem; }
+.terms-gate-summary p { margin: 5px 0 0; color: var(--color-muted); line-height: 1.5; }
+.terms-gate-document { min-height: 180px; margin: 18px 26px; padding: 4px 12px 4px 0; overflow-y: auto; scrollbar-gutter: stable; }
+.terms-gate > footer { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 18px 26px; border-top: 1px solid #dce6f1; background: #f8fafc; }
+.terms-gate footer span { color: var(--color-muted); font-size: .75rem; }
+.terms-gate footer p { margin: 5px 0 0; color: #a22f2f; font-size: .78rem; }
+.terms-gate footer button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--color-primary); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.terms-gate footer button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 600px) {
+  .terms-gate-backdrop { padding: 12px; }
+  .terms-gate { max-height: calc(100vh - 24px); }
+  .terms-gate > header { padding: 19px 18px 16px; }
+  .terms-gate-icon { display: none; }
+  .terms-gate h2 { font-size: 1.28rem; }
+  .terms-gate-summary { margin: 14px 18px 0; }
+  .terms-gate-document { margin: 14px 18px; }
+  .terms-gate > footer { align-items: stretch; flex-direction: column; padding: 15px 18px; }
+  .terms-gate footer button { width: 100%; }
+}

@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { bookingPrivacyAction } from './lib/bookingPrivacy'
 import Seo from './components/Seo/Seo'
+import TermsAcceptanceGate from './components/TermsAcceptance/TermsAcceptanceGate'
 
 let privacyPreparation: Promise<void> | null = null
 const normalizedPath = () => window.location.pathname.replace(/\/+$/, '') || '/'
@@ -133,6 +134,7 @@ function App() {
       )}
     </main>
     {!isDashboard && <Footer />}
+    <TermsAcceptanceGate />
     </>
   )
 }

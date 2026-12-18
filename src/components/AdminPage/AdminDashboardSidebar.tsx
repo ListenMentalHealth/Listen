@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgeDollarSign, CalendarDays, Clock3, MessageSquareQuote, ShieldCheck, UserRound, UsersRound } from 'lucide-react'
+import { ArrowLeft, BadgeDollarSign, CalendarDays, Clock3, FileText, MessageSquareQuote, ShieldCheck, UserRound, UsersRound } from 'lucide-react'
 import type { AdminView } from './adminTypes'
 
 const navigation = [
@@ -8,6 +8,7 @@ const navigation = [
   { id: 'pricing' as const, label: 'Pricing', icon: BadgeDollarSign },
   { id: 'bookings' as const, label: 'Bookings', icon: CalendarDays },
   { id: 'reviews' as const, label: 'Reviews', icon: MessageSquareQuote },
+  { id: 'terms' as const, label: 'Terms', icon: FileText },
   { id: 'audit' as const, label: 'Audit history', icon: ShieldCheck },
 ]
 

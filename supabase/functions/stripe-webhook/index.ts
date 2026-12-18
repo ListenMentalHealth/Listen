@@ -30,6 +30,3 @@ Deno.serve(async (request) => {
     return new Response('Retry required', { status: 500 })
   }
 })
-
-
-

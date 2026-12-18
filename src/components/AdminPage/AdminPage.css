@@ -451,6 +451,32 @@
 .admin-drawer-footer { display: flex; justify-content: flex-end; gap: 9px; margin-top: 8px; padding-top: 18px; border-top: 1px solid #e4ebf4; }
 @keyframes admin-drawer-enter { from { transform: translateX(24px); opacity: .55; } to { transform: translateX(0); opacity: 1; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.admin-terms-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, .8fr); border-top: 1px solid #dce6f3; }
+.admin-terms-editor, .admin-terms-preview { min-width: 0; padding: 24px; }
+.admin-terms-editor { display: grid; gap: 16px; border-right: 1px solid #dce6f3; }
+.admin-terms-editor > label:not(.admin-terms-upload) { display: grid; gap: 7px; color: var(--color-ink); font-size: .78rem; font-weight: 800; }
+.admin-terms-editor input:not([type=file]), .admin-terms-editor textarea { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #b9cde2; border-radius: 7px; background: #fff; color: var(--color-ink); font: inherit; font-weight: 400; resize: vertical; }
+.admin-terms-content { min-height: 330px; line-height: 1.5; }
+.admin-terms-upload { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; align-items: center; padding: 20px; border: 1px dashed #8fb5d7; border-radius: 8px; background: #f2f8fd; cursor: pointer; }
+.admin-terms-upload svg { grid-row: 1 / 3; color: var(--color-primary); }
+.admin-terms-upload span { color: var(--color-muted); font-size: .74rem; }
+.admin-terms-upload input { grid-column: 1 / -1; margin-top: 10px; }
+.admin-terms-file { display: flex; gap: 8px; align-items: center; margin: -5px 0 0; color: var(--color-primary); font-size: .78rem; font-weight: 700; }
+.admin-terms-file svg { width: 17px; }
+.admin-inline-error { margin: 16px 24px; padding: 12px 14px; border-radius: 7px; background: #fff0f0; color: #9b2929; font-size: .8rem; }
+.admin-terms-editor .admin-inline-error { margin: 0; }
+.admin-primary-button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 7px; background: var(--color-primary); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.admin-primary-button:disabled { opacity: .55; cursor: not-allowed; }
+.admin-terms-preview { max-height: 830px; overflow-y: auto; background: #f8fafc; }
+.admin-terms-preview > span { color: var(--color-primary); font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.admin-terms-preview > h3 { margin: 5px 0 24px; font-size: 1.35rem; }
+.admin-terms-preview > p { color: var(--color-muted); }
+.admin-terms-history { padding: 24px; border-top: 1px solid #dce6f3; }
+.admin-terms-history h3 { margin: 0 0 14px; }
+.admin-terms-history article { display: grid; grid-template-columns: 180px minmax(0, 1fr) 170px; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid #e3eaf2; }
+.admin-terms-history article div { display: grid; gap: 3px; }
+.admin-terms-history article span, .admin-terms-history article small { color: var(--color-muted); font-size: .72rem; }
+.admin-terms-history article p { margin: 0; color: var(--color-muted); font-size: .82rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-booking-filter-menu > summary { transition: none; }
@@ -462,6 +488,8 @@
   .admin-dashboard-layout { grid-template-columns: 180px minmax(0, 1fr); gap: 18px; }
 }
 @media (max-width: 980px) {
+  .admin-terms-layout { grid-template-columns: 1fr; }
+  .admin-terms-editor { border-right: 0; border-bottom: 1px solid #dce6f3; }
   .admin-management-layout { grid-template-columns: 230px minmax(0, 1fr); }
   .admin-listener-detail-grid { height: auto; grid-template-columns: 1fr; gap: 18px; }
   .admin-listener-detail-grid section p, .admin-listener-languages dd { max-height: none; padding-right: 0; overflow: visible; }
@@ -496,6 +524,8 @@
   .admin-review-editor .admin-form-card { position: static; }
 }
 @media (max-width: 560px) {
+  .admin-terms-editor, .admin-terms-preview, .admin-terms-history { padding: 18px; }
+  .admin-terms-history article { grid-template-columns: 1fr; gap: 7px; }
   .admin-page { width: min(100% - 24px, 1380px); margin-top: 0; }
   .admin-hero { align-items: start; flex-direction: column; padding: 25px; }
   .admin-dashboard-sidebar nav { padding: 6px; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ShieldCheck } from 'lucide-react'
-import { errorMessage, getSupabase, type Appointment, type BundleProduct, type Listener, type Quote, type Testimonial } from '../../lib/supabase'
+import { errorMessage, getSupabase, type Appointment, type BundleProduct, type Listener, type Quote, type TermsVersion, type Testimonial } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
 import LoginPage from '../LoginPage/LoginPage'
 import './AdminPage.css'
@@ -14,6 +14,7 @@ import AdminReviewsSection from './AdminReviewsSection'
 import type { AdminSlot, AdminUser, AdminView, AuditEntry, Intake, UserRoleFilter } from './adminTypes'
 import { auditLabel, nameFor, shortId } from './adminUtils'
 import AdminUsersSection from './AdminUsersSection'
+import AdminTermsSection, { type PublishTermsInput } from './AdminTermsSection'
 
 const listenerImagePath = (url: string) => {
   const marker = '/storage/v1/object/public/listener-images/'
@@ -36,6 +37,8 @@ function AdminPage() {
   const [bundleProducts, setBundleProducts] = useState<BundleProduct[]>([])
   const [reviews, setReviews] = useState<Testimonial[]>([])
   const [reviewLoadError, setReviewLoadError] = useState('')
+  const [terms, setTerms] = useState<TermsVersion[]>([])
+  const [termsLoadError, setTermsLoadError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [roleBusy, setRoleBusy] = useState<string | null>(null)
@@ -62,6 +65,7 @@ function AdminPage() {
         client.rpc('public_session_rates'),
         client.rpc('bundle_options'),
         client.rpc('admin_testimonials'),
+        client.rpc('admin_terms_versions'),
       ])
       for (const result of results.slice(0, 8)) if (result.error) throw result.error
       if (!active) return
@@ -78,6 +82,8 @@ function AdminPage() {
       setBundleProducts((results[7].data || []) as BundleProduct[])
       setReviews((results[8].data || []) as Testimonial[])
       setReviewLoadError(results[8].error ? 'Reviews need the testimonials database migration before they can be managed.' : '')
+      setTerms((results[9].data || []) as TermsVersion[])
+      setTermsLoadError(results[9].error ? 'Terms management needs the Terms database migration before it can be used.' : '')
       setMessage('')
     }
     void load().catch(error => { if (active) { setAllowed(false); setMessage(errorMessage(error)) } })
@@ -257,6 +263,22 @@ function AdminPage() {
     } catch (error) { setMessage(errorMessage(error)) } finally { setBusy(false) }
   }
 
+  const publishTerms = async (input: PublishTermsInput): Promise<boolean> => {
+    setBusy(true); setMessage('')
+    try {
+      const { error } = await getSupabase().rpc('admin_publish_terms', {
+        p_title: input.title,
+        p_content: input.content,
+        p_change_summary: input.changeSummary,
+        p_source_filename: input.sourceFilename || null,
+      })
+      if (error) throw error
+      setMessage('The new Terms are published. Users will be asked to review and accept them when signed in.')
+      setRefresh(value => value + 1)
+      return true
+    } catch (error) { setMessage(errorMessage(error)); return false } finally { setBusy(false) }
+  }
+
   const save = async (event: FormEvent<HTMLFormElement>, kind: 'listener' | 'slot' | 'rate' | 'default' | 'bundle'): Promise<boolean> => {
     event.preventDefault(); const form = event.currentTarget; const values = new FormData(form)
     setBusy(true); setMessage('')
@@ -301,6 +323,7 @@ function AdminPage() {
       {view === 'management' && <AdminManagementSection listeners={listeners} selectedListener={managementListener} busy={busy} message={message} onSelect={setManagementListenerId} onSaveProfile={saveListenerProfile} onSetStatus={(listener, status) => void setListenerStatus(listener, status)} />}
       {view === 'pricing' && <AdminPricingSection rates={rates} bundles={bundleProducts} busy={busy} onSaveRate={event => void save(event, 'default')} onSaveBundle={event => void save(event, 'bundle')} />}
       {view === 'reviews' && <AdminReviewsSection reviews={reviews} busy={busy} loadError={reviewLoadError} onSave={saveReview} onDelete={review => void deleteReview(review)} />}
+      {view === 'terms' && <AdminTermsSection versions={terms} busy={busy} loadError={termsLoadError} onPublish={publishTerms} />}
       {view === 'audit' && <AdminAuditSection entries={audit} identify={auditIdentity} />}
       </div>
     </div>}
