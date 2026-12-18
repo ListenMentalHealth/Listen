@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ClipboardCheck, ListChecks } from 'lucide-react'
 import BookingPage from '../BookingPage/BookingPage'
 import DetailsPage, { type CustomerDetails } from '../DetailsPage/DetailsPage'
@@ -14,20 +14,20 @@ import './MatchPage.css'
 
 const emptyDetails: CustomerDetails = { firstName: '', lastName: '', preferredName: '', dateOfBirth: '', mobile: '', email: '', gender: '' }
 const draftKey = 'listen-booking-draft'
-type Draft = { savedAt: number; stage: 'questions' | 'booking' | 'account' | 'safety'; step: number; answers: IntakeAnswers; selection: BookingSelection | null; customerDetails: CustomerDetails }
+type Draft = { ownerId: string; savedAt: number; stage: 'questions' | 'booking' | 'account' | 'safety'; step: number; answers: IntakeAnswers; selection: BookingSelection | null; customerDetails: CustomerDetails }
 type SavedIntake = {
   listener_gender_preference: string; topics: string[]; k6_answers: number[] | null
   k10_answers: number[] | null; listener_note: string; questionnaire_type: QuestionnaireType
   impact_score: number | null; long_answers: Partial<LongAnswers> | null
 }
-type RemoteDraftRow = { payload: { answers?: Partial<IntakeAnswers>; customerDetails?: Partial<CustomerDetails> }; expires_at: string }
+type RemoteDraft = { answers?: Partial<IntakeAnswers>; customerDetails?: Partial<CustomerDetails> }
 
 function readDraft(): Draft | null {
   try {
     const raw = sessionStorage.getItem(draftKey)
     if (!raw) return null
     const draft = JSON.parse(raw) as Draft
-    if (Date.now() - draft.savedAt > 2 * 60 * 60 * 1000 || !Array.isArray(draft.answers?.k6)) {
+    if (!draft.ownerId || Date.now() - draft.savedAt > 2 * 60 * 60 * 1000 || !Array.isArray(draft.answers?.k6)) {
       sessionStorage.removeItem(draftKey); return null
     }
     draft.answers = {
@@ -41,63 +41,77 @@ function readDraft(): Draft | null {
 }
 
 function MatchPage() {
-  const { session } = useSession()
+  const { session, loading } = useSession()
   const entryParams = new URLSearchParams(window.location.search)
-  const [remoteDraftToken] = useState(() => entryParams.get('signup_draft')?.trim() ?? '')
+  const [remoteDraftToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('signup_draft') ?? entryParams.get('signup_draft') ?? '')
   const repeatRequested = entryParams.has('repeat')
   const [preferredListenerId, setPreferredListenerId] = useState(() => entryParams.get('listener')?.trim() ?? '')
   const freshRequested = entryParams.has('fresh')
-  const restorePrevious = !freshRequested && (repeatRequested || (!entryParams.has('resume') && !entryParams.has('code') && !entryParams.has('token_hash') && !remoteDraftToken))
+  const restorePrevious = !remoteDraftToken && !freshRequested && (repeatRequested || (!entryParams.has('resume') && !entryParams.has('code') && !entryParams.has('token_hash') && !remoteDraftToken))
   const [draft] = useState(() => remoteDraftToken ? null : readDraft())
   const [stage, setStage] = useState<'intro' | 'questions' | 'booking' | 'account' | 'safety'>(draft?.stage ?? 'intro')
   const [step, setStep] = useState(draft?.step ?? 0)
   const [answers, setAnswers] = useState<IntakeAnswers>(draft?.answers ?? emptyIntake)
-  const [selection, setSelection] = useState<BookingSelection | null>(draft?.selection ?? null)
   const [customerDetails, setCustomerDetails] = useState<CustomerDetails>(draft?.customerDetails ?? emptyDetails)
   const [restoringPrevious, setRestoringPrevious] = useState(restorePrevious)
   const [restoreMessage, setRestoreMessage] = useState('')
-  const [remoteDraftState, setRemoteDraftState] = useState<'none' | 'loading' | 'ready' | 'expired'>(remoteDraftToken ? 'loading' : 'none')
+  const [owner, setOwner] = useState('')
+  const [recovering, setRecovering] = useState(false)
+  const [recoveryError, setRecoveryError] = useState('')
 
   useEffect(() => {
     if (!remoteDraftToken) return
-    let active = true
-    void (async () => {
-      const client = getSupabase()
-      const { data: currentAuth, error: currentAuthError } = await client.auth.getSession()
-      if (currentAuthError) throw currentAuthError
-      if (currentAuth.session) {
-        const { error: signOutError } = await client.auth.signOut({ scope: 'local' })
-        if (signOutError) throw signOutError
-      }
-      const { data, error } = await client.rpc('get_signup_draft', { p_token: remoteDraftToken })
-      if (error) throw error
-      const row = (Array.isArray(data) ? data[0] : data) as RemoteDraftRow | null
-      if (!row?.payload?.answers || !row.payload.customerDetails || new Date(row.expires_at).getTime() <= Date.now()) {
-        if (active) setRemoteDraftState('expired')
-        return
-      }
-      const restoredAnswers: IntakeAnswers = {
-        ...emptyIntake,
-        ...row.payload.answers,
-        k6: Array.isArray(row.payload.answers.k6) ? row.payload.answers.k6 : emptyIntake.k6,
-        k10: Array.isArray(row.payload.answers.k10) ? row.payload.answers.k10 : emptyIntake.k10,
-        long: { ...emptyLongAnswers, ...row.payload.answers.long },
-      }
-      if (requiresProfessionalSupport(restoredAnswers)) {
-        if (active) setRemoteDraftState('expired')
-        return
-      }
-      const restoredDetails = { ...emptyDetails, ...row.payload.customerDetails }
-      if (!active) return
-      setAnswers(restoredAnswers)
-      setCustomerDetails(restoredDetails)
-      setSelection(null)
-      setStage('account')
-      setRemoteDraftState('ready')
-      window.history.replaceState(window.history.state, '', '/get-matched?resume=signup')
-    })().catch(() => { if (active) setRemoteDraftState('expired') })
-    return () => { active = false }
+    sessionStorage.removeItem(draftKey)
+    window.history.replaceState(window.history.state, '', '/get-matched')
   }, [remoteDraftToken])
+
+  const recover = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (recovering || loading) return
+    const form = new FormData(event.currentTarget)
+    setRecovering(true)
+    setRecoveryError('')
+    try {
+      const client = getSupabase()
+      let user = session?.user
+      if (!user) {
+        const { data, error } = await client.auth.verifyOtp({
+          email: String(form.get('email')).trim().toLowerCase(),
+          token: String(form.get('code')).trim(), type: 'email',
+        })
+        if (error || !data.session) {
+          setRecoveryError('Check your email address and verification code, then try again.')
+          return
+        }
+        user = data.session.user
+      }
+      if (!user.email_confirmed_at) {
+        setRecoveryError('Verify your email before continuing.')
+        return
+      }
+      const { data, error } = await client.rpc('consume_signup_draft', { p_token: remoteDraftToken })
+      if (error) throw error
+      const payload = data as RemoteDraft | null
+      if (!payload?.answers || !payload.customerDetails || payload.customerDetails.email !== user.email?.toLowerCase()) {
+        setRecoveryError('This link has expired, was already used, or belongs to another account.')
+        return
+      }
+      const restored: IntakeAnswers = {
+        ...emptyIntake, ...payload.answers,
+        k6: Array.isArray(payload.answers.k6) ? payload.answers.k6 : emptyIntake.k6,
+        k10: Array.isArray(payload.answers.k10) ? payload.answers.k10 : emptyIntake.k10,
+        long: { ...emptyLongAnswers, ...payload.answers.long },
+      }
+      setOwner(user.id)
+      setAnswers(restored)
+      setCustomerDetails({ ...emptyDetails, ...payload.customerDetails })
+      setStage(requiresProfessionalSupport(restored) ? 'safety' : 'account')
+    } catch {
+      setRecoveryError('We could not restore your signup. Please try again.')
+    } finally {
+      setRecovering(false)
+    }
+  }
 
   useEffect(() => {
     if (!restorePrevious) return
@@ -132,17 +146,11 @@ function MatchPage() {
         long: { ...emptyLongAnswers, ...(saved.long_answers || {}), impact: saved.impact_score },
       }
       setAnswers(restoredAnswers)
-      setSelection(null)
       setStage(requiresProfessionalSupport(restoredAnswers) ? 'safety' : 'booking')
     })().catch(error => { if (active) setRestoreMessage(errorMessage(error)) })
       .finally(() => { if (active) setRestoringPrevious(false) })
     return () => { active = false }
   }, [repeatRequested, restorePrevious])
-
-  useEffect(() => {
-    if (stage === 'intro') return
-    sessionStorage.setItem(draftKey, JSON.stringify({ savedAt: Date.now(), stage, step, answers, selection, customerDetails }))
-  }, [stage, step, answers, selection, customerDetails])
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
@@ -172,7 +180,7 @@ function MatchPage() {
           : step === 3 ? k6Score(answers) !== null
             : true
   const next = async () => {
-    if (requiresProfessionalSupport(answers)) { setSelection(null); setStage('safety'); return }
+    if (requiresProfessionalSupport(answers)) { setStage('safety'); return }
     if (step !== totalSteps - 1) { setStep(value => value + 1); return }
     if (session) { setStage('booking'); return }
     const { data } = await getSupabase().auth.getUser()
@@ -183,7 +191,6 @@ function MatchPage() {
     const { data: auth, error: authError } = await client.auth.getUser()
     if (authError || !auth.user) {
       await client.rpc('release_slot_hold', { p_token: value.holdToken })
-      setSelection(null)
       setStage('account')
       return
     }
@@ -191,7 +198,6 @@ function MatchPage() {
     if (profileError) throw profileError
     if (!profile) {
       await client.rpc('release_slot_hold', { p_token: value.holdToken })
-      setSelection(null)
       setStage('account')
       return
     }
@@ -203,8 +209,8 @@ function MatchPage() {
       p_long_answers: answers.questionnaire === 'long' ? answers.long : {},
     })
     if (intakeError) throw intakeError
-    const returningDraft: Draft = { savedAt: Date.now(), stage: 'booking', step, answers, selection: value, customerDetails }
-    sessionStorage.setItem(draftKey, JSON.stringify(returningDraft))
+    // Keep unfinished signup answers in memory. Only checkout needs a tab-local return copy.
+    const returningDraft: Draft = { ownerId: auth.user.id, savedAt: Date.now(), stage: 'booking', step, answers, selection: value, customerDetails }
     if (value.useCredit) {
       const booking = await bookWithCredit(value.slot.id, value.holdToken)
       sessionStorage.removeItem(draftKey)
@@ -213,6 +219,7 @@ function MatchPage() {
       return
     }
     const checkoutUrl = await createCheckout(value.slot.id, value.holdToken, value.quote.rate_code)
+    sessionStorage.setItem(draftKey, JSON.stringify(returningDraft))
     sessionStorage.setItem('listen-checkout-return', '1')
     window.location.assign(checkoutUrl)
   }
@@ -233,8 +240,27 @@ function MatchPage() {
       : <input value={String(answers.long[key] ?? '')} onChange={event => updateLong({ [key]: event.target.value })} maxLength={200} required={required} />}
   </label>
 
-  if (restoringPrevious || remoteDraftState === 'loading') return <section className="match-page match-restoring" aria-busy="true"><span className="sr-only" role="status">Restoring your signup</span></section>
-  if (remoteDraftState === 'expired') return <section className="match-page"><div className="match-intro match-expired"><span className="match-eyebrow">Signup link expired</span><h1 id="match-heading">This link is no longer available.</h1><p>For your privacy, saved signup details are kept for 15 minutes. Please restart the questionnaire to create a new account.</p><a className="match-button-link" href="/get-matched?fresh=1">Start again</a></div></section>
+  if (draft && !loading && draft.ownerId !== session?.user.id) return <section className="match-page"><div className="match-intro"><p>Your account changed. Please start again.</p><a href="/get-matched?fresh=1">Start again</a></div></section>
+  if (restoringPrevious || ((draft || remoteDraftToken) && loading)) return <section className="match-page match-restoring" aria-busy="true"><span className="sr-only" role="status">Restoring your signup</span></section>
+  if (remoteDraftToken && (!owner || owner !== session?.user.id)) return <section className="match-page">
+    <form className="match-intro match-expired match-recovery" onSubmit={recover}>
+      <h1>Continue your signup</h1>
+      {owner ? <p>Your account changed. Please start again.</p> : <>
+        <p>Only the verified account that started this signup can restore it. The link expires after 15 minutes.</p>
+        {session ? <p>Signed in as {session.user.email}</p> : <>
+          <label>Email address<input name="email" type="email" autoComplete="email" required /></label>
+          <label>Code from your email<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" maxLength={8} required /></label>
+        </>}
+        {recoveryError && <p role="alert">{recoveryError}</p>}
+        <button disabled={recovering}>{recovering ? 'Checking…' : session ? 'Restore my signup' : 'Verify and continue'}</button>
+        {session && <button type="button" disabled={recovering} onClick={async () => {
+          const { error } = await getSupabase().auth.signOut({ scope: 'local' })
+          setRecoveryError(error ? 'Could not sign out. Please try again.' : '')
+        }}>Use another account</button>}
+      </>}
+      <a href="/get-matched?fresh=1">Start again</a>
+    </form>
+  </section>
 
   return <section className="match-page" aria-labelledby="match-heading">
     {restoreMessage && <p className="match-restore-message" role="alert">{restoreMessage} You can start a new questionnaire below.</p>}
@@ -307,7 +333,7 @@ function MatchPage() {
       <div className="match-actions"><button type="button" className="match-back" onClick={() => step === 0 ? setStage('intro') : setStep(value => value - 1)}>Back</button><button type="submit" disabled={!canContinue}>{step === totalSteps - 1 ? session ? 'Choose a listener and time' : 'Create your account' : 'Continue'}</button></div>
     </form> : stage === 'safety' ? <SafetySupportPage />
       : stage === 'booking' ? <BookingPage answers={answers} onContinue={continueFromBooking} preferredListenerId={preferredListenerId} repeatBooking={repeatRequested} />
-      : <DetailsPage initialDetails={customerDetails} answers={answers} resumeDraftToken={remoteDraftState === 'ready' ? remoteDraftToken : ''} onBack={() => { setStep(totalSteps - 1); setStage('questions') }} onDetailsChange={setCustomerDetails} onAccountReady={() => { setSelection(null); setStage('booking') }} />}
+      : <DetailsPage initialDetails={customerDetails} answers={answers} onBack={() => { setStep(totalSteps - 1); setStage('questions') }} onDetailsChange={setCustomerDetails} onAccountReady={() => { setStage('booking') }} />}
   </section>
 }
 export default MatchPage
