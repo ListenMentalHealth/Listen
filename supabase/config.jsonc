@@ -449,6 +449,19 @@
     }
   },
 
+  // Keep deployed authentication behavior reproducible from source control.
+  // Public/webhook functions perform their own request validation in code.
+  "functions": {
+    "create-checkout": { "verify_jwt": false },
+    "book-with-credit": { "verify_jwt": false },
+    "contact-message": { "verify_jwt": false },
+    "stripe-webhook": { "verify_jwt": false },
+    "cancel-checkout": { "verify_jwt": true },
+    "create-bundle-checkout": { "verify_jwt": false },
+    "reconcile-bundle-checkout": { "verify_jwt": false },
+    "reschedule-appointment": { "verify_jwt": false }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

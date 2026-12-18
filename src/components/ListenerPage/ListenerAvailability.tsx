@@ -10,6 +10,15 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() +
 const todayKey = () => dayKey(new Date())
 const parseLocalDate = (value: string) => { const [year, month, day] = value.split('-').map(Number); return new Date(year, month - 1, day, 12) }
 const atTime = (day: Date, time: string) => { const [hours, minutes] = time.split(':').map(Number); return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes) }
+const availabilityStepMs = 30 * 60 * 1000
+const remainingWindow = (window: { starts: Date; ends: Date }, currentTime: number) => {
+  const startsAt = window.starts.getTime(); const endsAt = window.ends.getTime()
+  if (endsAt <= currentTime) return null
+  if (startsAt > currentTime) return window
+  const elapsedSteps = Math.floor((currentTime - startsAt) / availabilityStepMs) + 1
+  const nextStart = startsAt + elapsedSteps * availabilityStepMs
+  return nextStart < endsAt ? { starts: new Date(nextStart), ends: window.ends } : null
+}
 const displayTime = (value: string) => new Date(value).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })
 const storedShifts = (listenerId: string) => {
   try {
@@ -63,8 +72,16 @@ export default function ListenerAvailability({ listenerId, profileStatus, active
       selected.forEach(shift => additions.push({ starts: atTime(day, shift.start), ends: atTime(day, shift.end) }))
     }
     const existing = new Set(slots.map(slot => `${new Date(slot.starts_at).getTime()}-${new Date(slot.ends_at).getTime()}`))
-    const unique = additions.filter(item => !existing.has(`${item.starts.getTime()}-${item.ends.getTime()}`))
-    if (!unique.length) { setMessage('Those slots are already on your calendar for this date range.'); return }
+    const currentTime = Date.now()
+    const elapsed = additions.filter(item => item.starts.getTime() <= currentTime)
+    const remaining = additions.map(item => remainingWindow(item, currentTime)).filter((item): item is { starts: Date; ends: Date } => Boolean(item))
+    const unique = remaining.filter(item => !existing.has(`${item.starts.getTime()}-${item.ends.getTime()}`))
+    if (!unique.length) {
+      setMessage(!remaining.length
+        ? 'Those working hours have already finished. Choose a later date or time.'
+        : 'Those remaining future working hours are already on your calendar for this date range.')
+      return
+    }
     if (unique.length > 100) { setMessage('Please choose a shorter date range so no more than 100 times are added at once.'); return }
     setBusy(true); setMessage(`Adding ${unique.length} appointment ${unique.length === 1 ? 'time' : 'times'}…`)
     try {
@@ -72,7 +89,9 @@ export default function ListenerAvailability({ listenerId, profileStatus, active
         const { error } = await getSupabase().rpc('listener_create_availability_window', { p_starts: item.starts.toISOString(), p_ends: item.ends.toISOString() })
         if (error) throw error
       }
-      setMonth(new Date(startDay.getFullYear(), startDay.getMonth(), 1)); setSelectedDay(from); setMessage(`${unique.length} appointment ${unique.length === 1 ? 'time has' : 'times have'} been added.`); refresh()
+      const firstAddedDay = unique[0].starts
+      const skippedMessage = elapsed.length ? ' Past time slots were skipped.' : ''
+      setMonth(new Date(firstAddedDay.getFullYear(), firstAddedDay.getMonth(), 1)); setSelectedDay(dayKey(firstAddedDay)); setMessage(`${unique.length} appointment ${unique.length === 1 ? 'time has' : 'times have'} been added.${skippedMessage}`); refresh()
     } catch (error) { setMessage(errorMessage(error)); refresh() } finally { setBusy(false) }
   }
 
